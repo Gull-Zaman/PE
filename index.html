@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DVT / PE Proforma</title>
+  <style>
+    :root{
+      --bg:#0b1020;         /* page background */
+      --card:#ffffff;       /* card background */
+      --ink:#0f172a;        /* primary text */
+      --muted:#5b647a;
+      --accent:#2563eb;     /* buttons, highlights */
+      --accent-2:#10b981;   /* scores */
+      --border:#e5e7eb;
+    }
+    html,body{height:100%}
+    body{
+      margin:0; font: 16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Helvetica,Arial,sans-serif;
+      background:linear-gradient(180deg, #0b1020 0%, #0b1020 60%, #121a34 100%);
+      color:var(--ink);
+    }
+    .container{max-width:1100px;margin:24px auto;padding:24px}
+    .app{background:rgba(255,255,255,.06); backdrop-filter:saturate(120%) blur(8px); border:1px solid rgba(255,255,255,.12); border-radius:20px; box-shadow: 0 10px 40px rgba(0,0,0,.25)}
+    header{display:flex; gap:12px; align-items:center; justify-content:space-between; padding:20px 24px; color:#eaf2ff}
+    header h1{font-size:22px;margin:0;font-weight:700;letter-spacing:.2px}
+    header .sub{font-size:12px;opacity:.8}
+    .btn{appearance:none;border:none;background:var(--accent);color:#fff;padding:10px 14px;border-radius:12px;cursor:pointer;font-weight:600;box-shadow:0 4px 14px rgba(37,99,235,.35)}
+    .btn.secondary{background:#1f2937}
+    .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,.3)}
+    .grid{display:grid; gap:16px; padding:0 20px 24px}
+    .grid.cols-3{grid-template-columns:repeat(3,1fr)}
+    .grid.cols-2{grid-template-columns:repeat(2,1fr)}
+    .card{background:var(--card); border-radius:16px; border:1px solid var(--border); box-shadow:0 6px 22px rgba(2,8,23,.06)}
+    .card h2{font-size:16px; margin:0; padding:14px 16px; border-bottom:1px solid var(--border); background:linear-gradient(180deg,#fff,#fafafa)}
+    .card .body{padding:14px 16px}
+    .row{display:grid; grid-template-columns:repeat(12,1fr); gap:10px}
+    .row > *{min-width:0}
+    label{display:block; font-size:12px; color:var(--muted); margin-bottom:6px}
+    input[type="text"], input[type="number"], input[type="time"], input[type="date"], textarea{
+      width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--border); outline:none;
+      font:inherit; background:#fff
+    }
+    textarea{min-height:96px; resize:vertical}
+    .chip{display:inline-flex; align-items:center; gap:8px; background:#f3f4f6; border:1px solid var(--border); padding:8px 10px; border-radius:12px}
+    .chips{display:flex; flex-wrap:wrap; gap:8px}
+    .muted{color:var(--muted)}
+
+    .score{display:flex; align-items:center; gap:8px; font-weight:700}
+    .score .value{font-size:20px; padding:2px 10px; border-radius:10px; background:#eef2ff; color:#1d4ed8}
+    .score .band{font-size:12px; padding:4px 8px; border-radius:999px; background:#ecfdf5; color:#065f46; border:1px solid #bbf7d0}
+
+    /* Select -> print value swapper */
+    .print-wrap{position:relative}
+    select{width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--border); background:#fff; font:inherit}
+    .print-value{display:none; white-space:pre-wrap}
+
+    /* Sticky footer actions */
+    .actions{display:flex; gap:10px; justify-content:flex-end; padding:16px 20px; position:sticky; bottom:0; background:linear-gradient(180deg,rgba(255,255,255,0),rgba(255,255,255,.8) 35%, rgba(255,255,255,.98) 60%);
+      backdrop-filter: blur(6px)}
+
+    /* Layout helpers */
+    .span-3{grid-column:span 3}
+    .span-4{grid-column:span 4}
+    .span-6{grid-column:span 6}
+    .span-12{grid-column:span 12}
+
+    /* Print styles */
+    @media print{
+      body{background:#fff}
+      .app, .container{box-shadow:none; background:#fff}
+      header, .actions, .no-print{display:none !important}
+      .card{box-shadow:none; page-break-inside:avoid}
+      .grid{gap:12px; padding:0}
+      .card h2{background:#fff}
+      select.printable-select{display:none !important}
+      .print-value{display:inline-block !important; border-bottom:1px solid #000; padding:6px 6px 2px 6px; min-width:120px}
+      .chip{border:none}
+      input, textarea{border:1px solid #000}
+    }
+
+    @media (max-width: 900px){
+      .grid.cols-3{grid-template-columns:1fr}
+      .grid.cols-2{grid-template-columns:1fr}
+      .span-6, .span-4, .span-3, .span-12{grid-column:span 12}
+    }
+  </style>
+</head>
+<body>
+  <div class="container app">
+    <header>
+      <div>
+        <h1>DVT / PE Proforma</h1>
+        <div class="sub">Fill, auto‑score Wells (DVT & PE), print‑ready (dropdowns hidden on print).</div>
+      </div>
+      <div class="no-print" style="display:flex; gap:8px; align-items:center">
+        <button class="btn" id="printBtn" title="Print this form">Print</button>
+        <button class="btn ghost" id="summaryBtn" title="Generate summary into the Notes">Generate Summary</button>
+      </div>
+    </header>
+
+    <!-- Top grid: demographics + vitals -->
+    <section class="grid cols-3">
+      <div class="card span-12">
+        <h2>Patient</h2>
+        <div class="body row">
+          <div class="span-4">
+            <label>Patient Name</label>
+            <input type="text" id="ptName" placeholder="e.g., Jane Doe" />
+          </div>
+          <div class="span-3">
+            <label>MRN / ID</label>
+            <input type="text" id="ptMRN" placeholder="e.g., 123456" />
+          </div>
+          <div class="span-3">
+            <label>DOB</label>
+            <input type="date" id="ptDOB" />
+          </div>
+          <div class="span-2">
+            <label>Date</label>
+            <input type="date" id="ptDate" />
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Vitals (prefilled normal)</h2>
+        <div class="body row">
+          <div class="span-6">
+            <label>HR (bpm)</label>
+            <input type="number" id="vHR" value="80" />
+          </div>
+          <div class="span-6">
+            <label>RR (/min)</label>
+            <input type="number" id="vRR" value="16" />
+          </div>
+          <div class="span-6">
+            <label>BP (mmHg)</label>
+            <input type="text" id="vBP" value="120/75" />
+          </div>
+          <div class="span-6">
+            <label>SpO₂ (%)</label>
+            <input type="number" id="vSpO2" value="98" />
+          </div>
+          <div class="span-6">
+            <label>Temp (°C)</label>
+            <input type="number" step="0.1" id="vTemp" value="36.8" />
+          </div>
+          <div class="span-6 print-wrap">
+            <label>Oxygen</label>
+            <select class="printable-select" id="vO2">
+              <option>Room Air</option>
+              <option>Nasal Cannula 2 L/min</option>
+              <option>Nasal Cannula 4 L/min</option>
+              <option>Simple Mask 8 L/min</option>
+              <option>NRB 15 L/min</option>
+            </select>
+            <span class="print-value"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Presentation</h2>
+        <div class="body">
+          <div class="chips" style="margin-bottom:10px">
+            <span class="chip"><input type="checkbox" id="sxChestPain"> <label for="sxChestPain">Pleuritic chest pain</label></span>
+            <span class="chip"><input type="checkbox" id="sxDyspnoea"> <label for="sxDyspnoea">Dyspnoea</label></span>
+            <span class="chip"><input type="checkbox" id="sxCough"> <label for="sxCough">Cough</label></span>
+            <span class="chip"><input type="checkbox" id="sxHemoptysis"> <label for="sxHemoptysis">Hemoptysis</label></span>
+            <span class="chip"><input type="checkbox" id="sxLegPain"> <label for="sxLegPain">Unilateral leg pain</label></span>
+            <span class="chip"><input type="checkbox" id="sxLegSwelling"> <label for="sxLegSwelling">Unilateral leg swelling</label></span>
+            <span class="chip"><input type="checkbox" id="sxSyncope"> <label for="sxSyncope">Syncope</label></span>
+          </div>
+          <label>History notes</label>
+          <textarea id="hxNotes" placeholder="Onset, exertional symptoms, recent immobility/surgery, OCP/pregnancy, cancer, travel…"></textarea>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Risk Factors</h2>
+        <div class="body">
+          <div class="chips">
+            <span class="chip"><input type="checkbox" id="rfSurgery"> <label for="rfSurgery">Surgery ≤ 4–12 weeks</label></span>
+            <span class="chip"><input type="checkbox" id="rfImmob"> <label for="rfImmob">Immobility ≥ 3 days</label></span>
+            <span class="chip"><input type="checkbox" id="rfCancer"> <label for="rfCancer">Active cancer</label></span>
+            <span class="chip"><input type="checkbox" id="rfPrevVTE"> <label for="rfPrevVTE">Previous DVT/PE</label></span>
+            <span class="chip"><input type="checkbox" id="rfHormones"> <label for="rfHormones">OCP/HRT</label></span>
+            <span class="chip"><input type="checkbox" id="rfPreg"> <label for="rfPreg">Pregnancy/post‑partum</label></span>
+            <span class="chip"><input type="checkbox" id="rfTrauma"> <label for="rfTrauma">Trauma/fracture</label></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- DVT Wells -->
+      <div class="card span-12">
+        <h2>Wells Score – DVT</h2>
+        <div class="body">
+          <div class="row" style="row-gap:8px">
+            <!-- Left column criteria -->
+            <div class="span-6">
+              <div class="chips">
+                <span class="chip"><input data-points="1" class="dvt-crit" type="checkbox" id="dvt1"> <label for="dvt1">Active cancer (treatment ≤ 6 months or palliative)</label></span>
+                <span class="chip"><input data-points="1" class="dvt-crit" type="checkbox" id="dvt2"> <label for="dvt2">Paralysis/paresis/plaster immobilization of LE</label></span>
+                <span class="chip"><input data-points="1" class="dvt-crit" type="checkbox" id="dvt3"> <label for="dvt3">Bedridden ≥ 3 days or major surgery ≤ 12 weeks</label></span>
+                <span class="chip"><input data-points="1" class="dvt-crit" type="checkbox" id="dvt4"> <label for="dvt4">Localized tenderness along deep veins</label></span>
+                <span class="chip"><input data-points="1" class="dvt-crit" type="checkbox" id="dvt5"> <label for="dvt5">Entire leg swollen</label></span>
+                <span class="chip"><input data-points="1" class="dvt-crit" type="checkbox" id="dvt6"> <label for="dvt6">Calf swelling ≥ 3 cm (10 cm below tibial tuberosity)</label></span>
+              </div>
+            </div>
+            <!-- Right column criteria -->
+            <div class="span-6">
+              <div class="chips">
+                <span class="chip"><input data-points="1" class="dvt-crit" type="checkbox" id="dvt7"> <label for="dvt7">Pitting edema confined to symptomatic leg</label></span>
+                <span class="chip"><input data-points="1" class="dvt-crit" type="checkbox" id="dvt8"> <label for="dvt8">Collateral superficial (non‑varicose) veins</label></span>
+                <span class="chip"><input data-points="1" class="dvt-crit" type="checkbox" id="dvt9"> <label for="dvt9">Previously documented DVT</label></span>
+                <span class="chip"><input data-points="-2" class="dvt-crit" type="checkbox" id="dvt10"> <label for="dvt10">Alternative diagnosis as likely as DVT (−2)</label></span>
+              </div>
+            </div>
+            <div class="span-12" style="display:flex; align-items:center; justify-content:space-between; gap:12px; border-top:1px dashed var(--border); padding-top:10px">
+              <div class="score">Total: <span class="value" id="dvtScore">0</span> <span class="band" id="dvtBand">Low (≤0)</span></div>
+              <div class="muted" id="dvtAdvice">Low risk: consider D‑dimer. If negative → DVT excluded; if positive → proximal leg ultrasound.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PE Wells -->
+      <div class="card span-12">
+        <h2>Wells Score – PE</h2>
+        <div class="body">
+          <div class="row" style="row-gap:8px">
+            <div class="span-6">
+              <div class="chips">
+                <span class="chip"><input data-points="3" class="pe-crit" type="checkbox" id="pe1"> <label for="pe1">Clinical signs of DVT (3)</label></span>
+                <span class="chip"><input data-points="3" class="pe-crit" type="checkbox" id="pe2"> <label for="pe2">PE more likely than alternative (3)</label></span>
+                <span class="chip"><input data-points="1.5" class="pe-crit" type="checkbox" id="pe3"> <label for="pe3">HR &gt; 100 (1.5)</label></span>
+              </div>
+            </div>
+            <div class="span-6">
+              <div class="chips">
+                <span class="chip"><input data-points="1.5" class="pe-crit" type="checkbox" id="pe4"> <label for="pe4">Immobility ≥ 3 days or surgery ≤ 4 weeks (1.5)</label></span>
+                <span class="chip"><input data-points="1.5" class="pe-crit" type="checkbox" id="pe5"> <label for="pe5">Previous DVT/PE (1.5)</label></span>
+                <span class="chip"><input data-points="1" class="pe-crit" type="checkbox" id="pe6"> <label for="pe6">Hemoptysis (1)</label></span>
+                <span class="chip"><input data-points="1" class="pe-crit" type="checkbox" id="pe7"> <label for="pe7">Malignancy (on treatment ≤ 6 months or palliative) (1)</label></span>
+              </div>
+            </div>
+            <div class="span-12" style="display:flex; align-items:center; justify-content:space-between; gap:12px; border-top:1px dashed var(--border); padding-top:10px">
+              <div class="score">Total: <span class="value" id="peScore">0</span> <span class="band" id="peBand">Low (&lt;2)</span></div>
+              <div class="muted" id="peAdvice">Low risk: consider PERC (if available). Otherwise D‑dimer → if negative, PE excluded; if positive, proceed to CTPA/VQ.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tests & Plan -->
+      <div class="card">
+        <h2>D‑dimer</h2>
+        <div class="body row">
+          <div class="span-6 print-wrap">
+            <label>Result</label>
+            <select class="printable-select" id="ddimerResult">
+              <option>Not done</option>
+              <option>Negative</option>
+              <option>Positive</option>
+            </select>
+            <span class="print-value"></span>
+          </div>
+          <div class="span-6">
+            <label>Numeric (μg/L FEU)</label>
+            <input type="number" id="ddimerValue" placeholder="e.g., 230" />
+          </div>
+          <div class="span-12">
+            <div class="muted" id="ddimerAdvice">Use age‑adjusted cut‑off when appropriate (age × 10 μg/L FEU if &gt; 50 years).</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Imaging</h2>
+        <div class="body row">
+          <div class="span-6 print-wrap">
+            <label>Modality</label>
+            <select class="printable-select" id="imgMod">
+              <option>None yet</option>
+              <option>Leg venous ultrasound</option>
+              <option>CTPA</option>
+              <option>V/Q scan</option>
+              <option>CT venogram</option>
+              <option>MR venogram</option>
+            </select>
+            <span class="print-value"></span>
+          </div>
+          <div class="span-6 print-wrap">
+            <label>Status</label>
+            <select class="printable-select" id="imgStatus">
+              <option>Not ordered</option>
+              <option>Ordered</option>
+              <option>Pending</option>
+              <option>Completed</option>
+            </select>
+            <span class="print-value"></span>
+          </div>
+          <div class="span-12">
+            <label>Result / key findings</label>
+            <textarea id="imgNotes" placeholder="e.g., Proximal DVT left femoral; CTPA: segmental PE RLL"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Anticoagulation Plan</h2>
+        <div class="body row">
+          <div class="span-6 print-wrap">
+            <label>Agent</label>
+            <select class="printable-select" id="acAgent">
+              <option>None yet</option>
+              <option>Apixaban</option>
+              <option>Rivaroxaban</option>
+              <option>Enoxaparin</option>
+              <option>Heparin infusion</option>
+              <option>Warfarin (with bridging)</option>
+            </select>
+            <span class="print-value"></span>
+          </div>
+          <div class="span-6">
+            <label>Initial dose</label>
+            <input type="text" id="acDose" placeholder="e.g., Apixaban 10 mg bd x7d, then 5 mg bd" />
+          </div>
+          <div class="span-6">
+            <label>Start time</label>
+            <input type="time" id="acTime" />
+          </div>
+          <div class="span-6 print-wrap">
+            <label>Bleeding risk</label>
+            <select class="printable-select" id="bleedRisk">
+              <option>Low</option>
+              <option>Moderate</option>
+              <option>High</option>
+            </select>
+            <span class="print-value"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card span-12">
+        <h2>Notes / Summary</h2>
+        <div class="body">
+          <label class="muted" style="display:flex; gap:8px; align-items:center; margin-bottom:8px">
+            <input type="checkbox" id="normalExamToggle" /> Insert normal cardiorespiratory & limb exam
+          </label>
+          <textarea id="summary" placeholder="Auto‑generate, then tweak here…"></textarea>
+        </div>
+      </div>
+    </section>
+
+    <div class="actions no-print">
+      <button class="btn secondary" id="resetBtn">Reset</button>
+      <button class="btn" id="printBtn2">Print</button>
+    </div>
+  </div>
+
+  <script>
+    // --- Utility helpers ---
+    const $$ = (sel, root=document) => Array.from(root.querySelectorAll(sel));
+    const $ = (sel, root=document) => root.querySelector(sel);
+
+    function updateSelectPrintValues(){
+      $$("select.printable-select").forEach(sel => {
+        const wrap = sel.closest('.print-wrap');
+        const span = wrap ? wrap.querySelector('.print-value') : null;
+        if(span){ span.textContent = sel.options[sel.selectedIndex]?.text || ''; }
+      });
+    }
+
+    $$("select.printable-select").forEach(sel => sel.addEventListener('change', updateSelectPrintValues));
+    window.addEventListener('DOMContentLoaded', () => {
+      // default date today
+      const today = new Date().toISOString().slice(0,10);
+      const dateEl = $('#ptDate'); if(dateEl && !dateEl.value) dateEl.value = today;
+      $('#vO2').value = 'Room Air';
+      updateSelectPrintValues();
+      calcDvtWells();
+      calcPeWells();
+    });
+
+    // Ensure print spans are current before print dialog
+    window.addEventListener('beforeprint', updateSelectPrintValues);
+
+    // --- DVT Wells scoring ---
+    function calcDvtWells(){
+      let score = 0;
+      $$(".dvt-crit").forEach(cb => { if(cb.checked){ score += parseFloat(cb.dataset.points) } });
+      $('#dvtScore').textContent = score.toFixed(1).replace(/\.0$/, '');
+      let band = 'Low (\u2264 0)';
+      let advice = 'Low risk: consider D\u2011dimer. If negative \u2192 DVT excluded; if positive \u2192 proximal leg ultrasound.';
+      if(score >= 3){ band = 'High (\u2265 3)'; advice = 'High risk: proceed to proximal leg ultrasound. If imaging delayed and bleeding risk low, start empiric anticoagulation.'; }
+      else if(score >= 1){ band = 'Moderate (1\u20132)'; advice = 'Moderate risk: D\u2011dimer or ultrasound depending on availability and pretest probability.'; }
+      // two-tier overlay
+      if(score >= 2){ advice += ' (Two-tier: DVT likely \u2265 2)'; } else { advice += ' (Two-tier: DVT unlikely < 2)'; }
+      $('#dvtBand').textContent = band;
+      $('#dvtAdvice').textContent = advice;
+    }
+    $$(".dvt-crit").forEach(cb => cb.addEventListener('change', calcDvtWells));
+
+    // --- PE Wells scoring ---
+    function calcPeWells(){
+      let score = 0;
+      $$(".pe-crit").forEach(cb => { if(cb.checked){ score += parseFloat(cb.dataset.points) } });
+      $('#peScore').textContent = score.toFixed(1).replace(/\.0$/, '');
+      let band = 'Low (< 2)';
+      let advice = 'Low risk: consider PERC (if available). Otherwise D\u2011dimer \u2192 if negative, PE excluded; if positive, CTPA/VQ.';
+      if(score > 6){ band = 'High (> 6)'; advice = 'High risk: CTPA (or V/Q if appropriate). If unstable, bedside echo + treat immediately.'; }
+      else if(score >= 2){ band = 'Moderate (2\u20136)'; advice = 'Intermediate risk: D\u2011dimer to triage, or proceed to imaging based on context.'; }
+      // dichotomized
+      if(score > 4){ advice += ' (Two-tier: PE likely > 4)'; } else { advice += ' (Two-tier: PE unlikely \u2264 4)'; }
+      $('#peBand').textContent = band;
+      $('#peAdvice').textContent = advice;
+    }
+    $$(".pe-crit").forEach(cb => cb.addEventListener('change', calcPeWells));
+
+    // --- Summary generator ---
+    function generateSummary(){
+      const parts = [];
+      const name = $('#ptName').value || 'Patient';
+      const age = (function(){ if(!$('#ptDOB').value) return ''; const d = new Date($('#ptDOB').value); if(isNaN(+d)) return ''; const years = Math.floor((Date.now()-d)/31557600000); return years + 'y'; })();
+      const sx = [];
+      if($('#sxChestPain').checked) sx.push('pleuritic chest pain');
+      if($('#sxDyspnoea').checked) sx.push('dyspnoea');
+      if($('#sxCough').checked) sx.push('cough');
+      if($('#sxHemoptysis').checked) sx.push('hemoptysis');
+      if($('#sxLegPain').checked) sx.push('unilateral leg pain');
+      if($('#sxLegSwelling').checked) sx.push('unilateral leg swelling');
+      if($('#sxSyncope').checked) sx.push('syncope');
+
+      parts.push(`${name}${age?(' ('+age+')'):''} presenting with ${sx.length? sx.join(', '):'possible VTE symptoms'}.`);
+
+      parts.push(`Vitals: HR ${$('#vHR').value}/min, RR ${$('#vRR').value}/min, BP ${$('#vBP').value}, SpO₂ ${$('#vSpO2').value}% on ${$('#vO2').value}, Temp ${$('#vTemp').value}°C.`);
+
+      const rf = [];
+      if($('#rfSurgery').checked) rf.push('recent surgery');
+      if($('#rfImmob').checked) rf.push('immobility');
+      if($('#rfCancer').checked) rf.push('active cancer');
+      if($('#rfPrevVTE').checked) rf.push('previous VTE');
+      if($('#rfHormones').checked) rf.push('hormonal therapy');
+      if($('#rfPreg').checked) rf.push('pregnancy/post‑partum');
+      if($('#rfTrauma').checked) rf.push('trauma/fracture');
+      if(rf.length) parts.push('Risk factors: ' + rf.join(', ') + '.');
+
+      // Wells summaries
+      const dvtScore = $('#dvtScore').textContent; const dvtBand = $('#dvtBand').textContent;
+      const peScore = $('#peScore').textContent; const peBand = $('#peBand').textContent;
+      parts.push(`Wells–DVT: ${dvtScore} (${dvtBand}).`);
+      parts.push(`Wells–PE: ${peScore} (${peBand}).`);
+
+      // D-dimer
+      const ddR = $('#ddimerResult').value; const ddV = $('#ddimerValue').value;
+      const ddLine = ddR !== 'Not done' || ddV ? `D‑dimer: ${ddR}${ddV?` (${ddV} μg/L FEU)`:''}.` : '';
+      if(ddLine) parts.push(ddLine);
+
+      // Imaging
+      const mod = $('#imgMod').value, st = $('#imgStatus').value, notes = $('#imgNotes').value;
+      if(mod !== 'None yet' || notes){ parts.push(`Imaging: ${mod}${st?` (${st})`:''}${notes?`: ${notes}`:'.'}`); }
+
+      // Anticoag
+      const acA = $('#acAgent').value, acD = $('#acDose').value, acT = $('#acTime').value, br = $('#bleedRisk').value;
+      if(acA !== 'None yet' || acD || acT){ parts.push(`Anticoagulation: ${acA}${acD?` – ${acD}`:''}${acT?` @ ${acT}`:''}. Bleeding risk: ${br}.`); }
+
+      if($('#normalExamToggle').checked){
+        parts.push('Exam (normal template): Well perfused, no respiratory distress. Lungs clear, no wheeze/crackles. Heart sounds dual, no murmurs. No raised JVP. Limbs: no erythema; if asymmetry present, measure 10 cm below tibial tuberosity. No calf tenderness or pitting edema noted at rest.');
+      }
+
+      const hx = $('#hxNotes').value; if(hx) parts.push('Hx notes: ' + hx);
+
+      $('#summary').value = parts.join('\n');
+    }
+
+    // Buttons
+    $('#summaryBtn').addEventListener('click', generateSummary);
+    $('#printBtn').addEventListener('click', () => { updateSelectPrintValues(); window.print(); });
+    $('#printBtn2').addEventListener('click', () => { updateSelectPrintValues(); window.print(); });
+    $('#resetBtn').addEventListener('click', () => { if(confirm('Clear all fields?')) location.reload(); });
+  </script>
+</body>
+</html>
